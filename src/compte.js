@@ -1,0 +1,65 @@
+/* Connexion, comptes et synchronisation des projets (Supabase). La clé ci-dessous est publique : ce sont les règles de la base qui protègent les données. */
+const BASE='https://houjdxocwuvuvuvfqgtc.supabase.co',CLE='sb_publishable_xw5KMnG_1GCK3pEWQNtVCw_0eL5on9R';
+{
+const $=i=>document.getElementById(i),E=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const mail=i=>i.trim().toLowerCase()+'@comptes.dimensionnement-clim.invalid';
+const lire=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},ecrire=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let S=lire('dim-session'),moi=lire('dim-moi'),lance=false;
+const err=(m,s)=>Object.assign(Error(m),{s});
+async function jeton(corps,type){const r=await fetch(BASE+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:CLE,'Content-Type':'application/json'},body:JSON.stringify(corps)}),j=await r.json().catch(()=>({}));
+  if(!r.ok)throw err(j.error_code||'refus',r.status);S={a:j.access_token,r:j.refresh_token,x:Date.now()+j.expires_in*1000,id:j.user.id};ecrire('dim-session',S)}
+let ren=null;
+async function acces(){S=lire('dim-session')||S;if(!S)throw err('session',401);if(S.x-Date.now()>60000)return S.a;
+  ren||=jeton({refresh_token:S.r},'refresh_token').catch(e=>{const n=lire('dim-session');if(n&&n.r!==S.r){S=n;return}if(e.s>=400&&e.s<500&&e.s!==429){ecrire('dim-session',null);S=null;throw err('session',401)}throw e}).finally(()=>ren=null);await ren;return S.a}
+async function api(ch,o={}){const r=await fetch(BASE+ch,{cache:'no-store',...o,headers:{apikey:CLE,Authorization:'Bearer '+await acces(),'Content-Type':'application/json',...o.headers}});if(!r.ok)throw err((await r.json().catch(()=>({}))).erreur||'Erreur '+r.status,r.status);const t=await r.text();return t?JSON.parse(t):null}
+const fn=c=>api('/functions/v1/comptes',{method:'POST',body:JSON.stringify(c)});
+/* écrans d'entrée */
+const app=$('app'),tete=document.querySelector('header');
+function porte(t,intro,champs,bouton,quand,bas=''){tete.hidden=true;app.innerHTML=`<form id="pf" class="porte"><img src="icon-192.png" alt="" width="88" height="88"><h1>${t}</h1><p>${intro}</p>${champs}<p class="err" id="pe" role="alert"></p><button class="p" id="pb">${bouton}</button>${bas}</form>`;
+  $('pf').onsubmit=async e=>{e.preventDefault();$('pb').disabled=true;$('pe').textContent='';try{await quand()}catch(x){if($('pe')){$('pe').textContent=x.s?x.message:'Pas de connexion internet. Réessayez.';$('pb').disabled=false}}}}
+const mdp=(id,t,a)=>`<label>${t}<input id="${id}" type="password" autocomplete="${a}" required ${a==='new-password'?'minlength="10"':''}></label>`,idc=`<label>Identifiant<input id="fi" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>`;
+const pareil=()=>{if($('fm').value!==$('fn').value)throw err('Les deux mots de passe sont différents.',400);if($('fm').value.length<10)throw err('Il faut 10 caractères au moins.',400)};
+async function entrer(i,m){try{await jeton({email:mail(i),password:m},'password')}catch(e){throw e.s?err(e.s===429?'Trop d’essais. Attendez quelques minutes.':'Identifiant ou mot de passe incorrect.',e.s):e}await suite()}
+const connexion=(msg='Entrez l’identifiant et le mot de passe qu’on vous a donnés.')=>porte('Dimensionnement de projet',msg,idc+mdp('fm','Mot de passe','current-password'),'Entrer',()=>entrer($('fi').value,$('fm').value),'<p class="mut">Mot de passe oublié ? Demandez-en un nouveau à la personne qui a créé votre compte.</p>');
+const premier=code=>porte('Créez votre compte','Ce compte administrateur pourra ajouter les autres personnes. Ce lien ne sert qu’une fois.',idc+mdp('fm','Mot de passe, 10 caractères au moins','new-password')+mdp('fn','Le même mot de passe','new-password'),'Créer mon compte',async()=>{pareil();const i=$('fi').value.trim().toLowerCase(),m=$('fm').value,r=await fetch(BASE+'/functions/v1/comptes',{method:'POST',headers:{apikey:CLE,'Content-Type':'application/json'},body:JSON.stringify({action:'premier',code,identifiant:i,mdp:m})});if(!r.ok)throw err((await r.json()).erreur,r.status);history.replaceState(null,'',location.pathname);await entrer(i,m)});
+const changer=()=>porte('Choisissez votre mot de passe','Le mot de passe provisoire ne sert que pour cette première fois.',mdp('fm','Nouveau mot de passe, 10 caractères au moins','new-password')+mdp('fn','Le même mot de passe','new-password'),'Enregistrer',async()=>{pareil();const m=$('fm').value;await fn({action:'monmdp',mdp:m});await entrer(moi.identifiant,m)});
+async function suite(){const l=await api('/rest/v1/membres?select=identifiant,admin,doit_changer&id=eq.'+S.id);if(!l.length){ecrire('dim-session',null);S=null;throw err('Ce compte n’est pas autorisé.',403)}moi=l[0];ecrire('dim-moi',moi);if(moi.doit_changer)return changer();ouvrir()}
+/* synchronisation : pour chaque élément, la modification la plus récente gagne */
+function ouvrir(){tete.hidden=false;$('bc').textContent=moi.admin?'Comptes':'Mon compte';if(lance)return location.reload();lance=true;
+  const P='dim:'+S.id+':';let h=null,court=false,encore=false,tm;
+  const Y=window.SYNC={prefixe:P,attente:false,demarrer(x){h=x;aller()},demander(){Y.attente=true;clearTimeout(tm);tm=setTimeout(aller,900)},vider:()=>aller()};
+  async function aller(){if(!h)return;if(court){encore=true;return}if(!navigator.onLine)return h.dire('Hors connexion, enregistré ici');court=true;h.dire('Enregistrement…');
+    try{Y.attente=false;const R=Object.fromEntries((await api('/rest/v1/elements?select=id,contenu,u,supprime')).map(r=>[r.id,r])),L=h.lire(),D={},X={},env=[];
+      for(const i of new Set([...Object.keys(L.D),...Object.keys(L.X),...Object.keys(R)])){const r=R[i],d=L.D[i],lu=d?d.u||0:L.X[i]||0,ici=d||L.X[i];
+        if(ici&&(!r||lu>r.u)){if(d)D[i]=d;else X[i]=lu;env.push({id:i,contenu:d||null,u:lu,supprime:!d})}else if(r.supprime)X[i]=r.u;else D[i]=r.contenu}
+      if(env.length)await api('/rest/v1/elements?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(env)});
+      if(Y.attente)encore=true;else h.ecrire(D,X);h.dire('Enregistré')
+    }catch(e){Y.attente=true;if(e.s===401)h.dire('Reconnectez-vous, tout est gardé ici');else h.dire('Enregistré ici, envoi plus tard')}
+    court=false;if(encore){encore=false;setTimeout(aller,300)}}
+  addEventListener('online',aller);document.addEventListener('visibilitychange',()=>{if(!document.hidden)aller()});setInterval(()=>{if(!document.hidden)aller()},45000);
+  app.innerHTML='<h1>Mes projets</h1><p>Chargement…</p>';demarrerAppli();
+  if(navigator.onLine)api('/rest/v1/membres?select=identifiant,admin,doit_changer&id=eq.'+S.id).then(l=>{if(!l.length)sortir(true);else{moi=l[0];ecrire('dim-moi',moi);$('bc').textContent=moi.admin?'Comptes':'Mon compte';if(moi.doit_changer){lance=true;changer()}}}).catch(e=>{if(e.s===401){ecrire('dim-session',null);connexion('Reconnectez-vous. Vos projets sont gardés sur cet appareil.')}})}
+async function sortir(force){const P=window.SYNC?.prefixe;if(!force&&window.SYNC?.attente){await SYNC.vider();await new Promise(r=>setTimeout(r,600));if(SYNC.attente&&!$('dc').dataset.f){$('dc').dataset.f=1;return note('Des changements ne sont pas encore envoyés. Appuyez encore une fois pour sortir quand même.')}}
+  try{if(S)await fetch(BASE+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:CLE,Authorization:'Bearer '+S.a}})}catch{}
+  ecrire('dim-session',null);ecrire('dim-moi',null);if(P)for(const k of['dim-projets','dim-suppr'])ecrire(P+k,null);location.replace(location.pathname)}
+/* fenêtre des comptes */
+const dc=$('dc'),note=t=>{const n=$('dn');if(n)n.textContent=t};
+const alea=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789',v=crypto.getRandomValues(new Uint8Array(12));return[...v].map((x,i)=>(i&&i%4===0?'-':'')+c[x%c.length]).join('')};
+async function comptes(msg=''){let l=[];if(moi.admin)try{l=await api('/rest/v1/membres?select=id,identifiant,admin,doit_changer&order=identifiant')}catch{msg='Liste indisponible sans connexion internet.'}
+  dc.innerHTML=`<div class="line" style="border:0"><h2 style="margin:0">${moi.admin?'Comptes':'Mon compte'}</h2><button data-c="fermer">Fermer</button></div><p>Connecté en tant que <b>${E(moi.identifiant)}</b></p><p id="dn" role="status" class="err">${E(msg)}</p>
+  ${moi.admin?`<h3>Personnes</h3>${l.map(m=>`<div class="line"><div><b>${E(m.identifiant)}</b><br><span class="mut">${m.admin?'Administrateur':m.doit_changer?'Pas encore venu':'Compte actif'}</span></div>${m.admin?'':`<div class="row"><button data-c="nouveau" data-i="${m.id}" data-n="${E(m.identifiant)}">Nouveau mot de passe</button><button class="t" data-c="suppr" data-i="${m.id}">Supprimer</button></div>`}</div>`).join('')}<form id="fa" style="margin-top:20px"><label>Ajouter une personne<input id="na" placeholder="Identifiant, exemple : marc" autocapitalize="none" autocorrect="off" spellcheck="false" required pattern="[a-zA-Z0-9._\\-]{3,30}" title="3 à 30 lettres sans accent, chiffres, point ou tiret"></label><p><button class="p">Créer le compte</button></p></form><div id="res"></div>`:''}
+  <h3 style="margin-top:24px">Mon mot de passe</h3><form id="fp"><label>Nouveau mot de passe, 10 caractères au moins<input id="np" type="password" autocomplete="new-password" minlength="10" required></label><p><button>Changer</button></p></form><p><button class="t" data-c="sortir">Se déconnecter</button></p>`;
+  const f=$('fa');if(f)f.onsubmit=async e=>{e.preventDefault();const i=$('na').value.trim().toLowerCase(),m=alea();note('Création…');try{await fn({action:'ajouter',identifiant:i,mdp:m});await comptes();donner(i,m)}catch(x){note(x.s?x.message:'Pas de connexion internet.')}};
+  $('fp').onsubmit=async e=>{e.preventDefault();const m=$('np').value;try{await fn({action:'monmdp',mdp:m});await jeton({email:mail(moi.identifiant),password:m},'password');$('np').value='';note('Mot de passe changé.')}catch(x){note(x.s?x.message:'Pas de connexion internet.')}}}
+function donner(i,m){const t=`Lien : ${location.origin+location.pathname}\nIdentifiant : ${i}\nMot de passe provisoire : ${m}`;$('res').innerHTML=`<div class="box"><h3>À transmettre à ${E(i)}</h3><p style="white-space:pre-line;overflow-wrap:anywhere">${E(t)}</p><p>Ce mot de passe ne sera plus affiché. La personne choisira le sien en entrant.</p><button data-c="copier">Copier</button></div>`;$('res').dataset.t=t;$('res').scrollIntoView({block:'nearest'})}
+dc.onclick=async e=>{const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
+  if(a==='fermer')dc.close();else if(a==='sortir')sortir();
+  else if(a==='copier')navigator.clipboard.writeText($('res').dataset.t).then(()=>b.textContent='Copié').catch(()=>b.textContent='Copie refusée');
+  else if(!b.dataset.ok){b.dataset.ok=1;const t=b.textContent;b.textContent=a==='suppr'?'Supprimer le compte et ses projets ?':'Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent=t}},6000)}
+  else{b.disabled=true;try{if(a==='suppr'){await fn({action:'supprimer',id:b.dataset.i});await comptes('Compte supprimé.')}else{const m=alea();await fn({action:'nouveaumdp',id:b.dataset.i,mdp:m});const n=b.dataset.n;await comptes();donner(n,m)}}catch(x){b.disabled=false;note(x.s?x.message:'Pas de connexion internet.')}}};
+$('bc').onclick=()=>{delete dc.dataset.f;dc.innerHTML='<p>Chargement…</p>';dc.showModal();comptes()};
+/* départ */
+const code=/^#debut-([\w-]{20,})$/.exec(location.hash)?.[1];
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__entree=()=>{if(code)premier(code);else if(!S)connexion();else if(moi&&!moi.doit_changer)ouvrir();else suite().catch(e=>e.s===401||e.s===403?connexion():connexion('Pas de connexion internet. Réessayez.'))};
+}
