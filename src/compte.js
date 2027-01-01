@@ -10,7 +10,7 @@ const lire=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}
 let S=lire('dim-session'),moi=lire('dim-moi'),lance=false;
 const COL='identifiant,admin,doit_changer,prenom,nom,demande_le';
 window.QUI=()=>[moi?.prenom,moi?.nom].filter(Boolean).join(' ');
-let demandes=0;const marque=()=>{$('bc').textContent=(moi.prenom?'Bienvenue '+moi.prenom:moi.admin?'Comptes':'Mon compte')+(demandes?` (${demandes})`:'');$('bc').title='Mon compte'};
+let demandes=0,nonlus=0;const marque=()=>{$('bm').innerHTML=(moi.admin?'Messages':'Une idée ?')+(nonlus?` <span class="pas" aria-label="${nonlus} non lu${nonlus>1?'s':''}">${nonlus}</span>`:'');try{(nonlus?navigator.setAppBadge?.(nonlus):navigator.clearAppBadge?.())?.catch(()=>{})}catch{}$('bc').textContent=(moi.prenom?'Bienvenue '+moi.prenom:moi.admin?'Comptes':'Mon compte')+(demandes?` (${demandes})`:'');$('bc').title='Mon compte'};
 const err=(m,s)=>Object.assign(Error(m),{s});
 async function jeton(corps,type){const r=await fetch(BASE+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:CLE,'Content-Type':'application/json'},body:JSON.stringify(corps)}),j=await r.json().catch(()=>({}));
   if(!r.ok)throw err(j.error_code||'refus',r.status);S={a:j.access_token,r:j.refresh_token,x:Date.now()+j.expires_in*1000,id:j.user.id};ecrire('dim-session',S)}
@@ -58,12 +58,33 @@ function ouvrir(){tete.hidden=false;marque();if(lance)return location.reload();l
     }catch(e){Y.attente=true;if(e.s===401)h.dire('Reconnectez-vous, tout est gardé ici');else h.dire('Enregistré ici, envoi plus tard')}
     court=false;if(encore){encore=false;setTimeout(aller,300)}}
   addEventListener('online',aller);document.addEventListener('visibilitychange',()=>{if(!document.hidden)aller()});setInterval(()=>{if(!document.hidden){aller();voir()}},45000);
-  app.innerHTML='<h1>Nouveau projet</h1><p>Chargement…</p>';demarrerAppli();
+  app.innerHTML='<h1>Nouveau projet</h1><p>Chargement…</p>';demarrerAppli();if(location.hash==='#messages'){propre();setTimeout(ouvrirMessages,300)}
   if(navigator.onLine)api('/rest/v1/membres?select='+COL+'&id=eq.'+S.id).then(l=>{if(!l.length)sortir(true);else{moi=l[0];ecrire('dim-moi',moi);marque();voir();if(moi.doit_changer||!moi.prenom)location.reload()}}).catch(e=>{if(e.s===401){ecrire('dim-session',null);connexion('Reconnectez-vous. Vos projets sont gardés sur cet appareil.')}})}
-const voir=()=>moi?.admin&&navigator.onLine&&api('/rest/v1/membres?select=id&demande_le=not.is.null').then(l=>{demandes=l.length;marque()}).catch(()=>{});
+const voir=()=>{if(!moi||!navigator.onLine)return;api('/rest/v1/messages?select=id&lu=is.false&de_admin=is.'+!moi.admin).then(l=>{nonlus=l.length;marque()}).catch(()=>{});if(moi.admin)api('/rest/v1/membres?select=id&demande_le=not.is.null').then(l=>{demandes=l.length;marque()}).catch(()=>{})};
 async function sortir(force){const P=window.SYNC?.prefixe;if(!force&&window.SYNC?.attente){await SYNC.vider();await new Promise(r=>setTimeout(r,600));if(SYNC.attente&&!$('dc').dataset.f){$('dc').dataset.f=1;return note('Des changements ne sont pas encore envoyés. Appuyez encore une fois pour sortir quand même.')}}
+  try{if(S)await couper()}catch{}
   try{if(S)await fetch(BASE+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:CLE,Authorization:'Bearer '+S.a}})}catch{}
   if(S)await PLANS.vider();ecrire('dim-session',null);ecrire('dim-moi',null);if(P)for(const k of['dim-projets','dim-suppr'])ecrire(P+k,null);location.replace(location.pathname)}
+/* messages : une conversation par personne, avec l'administrateur */
+const quand=d=>new Date(d).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+async function messages(fil,msg=''){let M,G=[];const tete=t=>`<div class="line" style="border:0"><h2 style="margin:0">${t}</h2><button data-c="fermer">Fermer</button></div><p id="dn" role="status" class="err">${E(msg)}</p>`;if(!moi.admin)fil=S.id;
+  try{[M,G]=await Promise.all([api('/rest/v1/messages?select=*&order=id'+(fil?'&fil=eq.'+fil:'')),moi.admin?api('/rest/v1/membres?select=id,'+COL):[]])}catch{dc.innerHTML=tete('Messages')+'<p>Les messages ont besoin d’une connexion internet.</p>';return}
+  const nom=i=>{const m=G.find(x=>x.id===i);return m?[m.prenom,m.nom].filter(Boolean).join(' ')||joli(m.identifiant):'Personne supprimée'};
+  if(!fil){const F=[...new Set(M.slice().reverse().map(m=>m.fil))];dc.innerHTML=tete('Messages')+(F.map(f=>{const l=M.filter(m=>m.fil===f),d=l.at(-1),n=l.filter(m=>!m.lu&&!m.de_admin).length;return `<div class="line"><div><b>${E(nom(f))}</b>${n?` <b class="err">${n} nouveau${n>1?'x':''}</b>`:''}<br><span class="mut">${d.de_admin?'Vous : ':''}${E(d.texte.length>90?d.texte.slice(0,90)+'…':d.texte)}<br>${quand(d.cree_le)}</span></div><button data-c="fil" data-i="${f}">Ouvrir</button></div>`}).join('')||'<p>Aucun message pour l’instant. Les suggestions des autres personnes arriveront ici.</p>')+'<div id="nz" style="margin-top:16px"></div>';cloche();return}
+  dc.innerHTML=tete(moi.admin?E(nom(fil)):'Une idée, une demande ?')+(moi.admin?'<p><button class="t" data-c="fils">Tous les messages</button></p>':'<p>Proposez une amélioration ou signalez un problème. La réponse arrivera ici.</p>')+'<div id="nz"></div>'+`<div class="fil">${M.map(m=>`<div class="bul${m.de_admin===moi.admin?' moi':''}"><p>${E(m.texte)}</p><small>${m.de_admin===moi.admin?'Vous':moi.admin?E(nom(fil)):'Réponse'}, ${quand(m.cree_le)}</small></div>`).join('')}</div><form id="fx"><label>${moi.admin?'Votre réponse':'Votre message'}<textarea id="mx" rows="4" maxlength="2000" required></textarea></label><p class="row"><button class="p">Envoyer</button>${moi.admin?`<button type="button" class="t" data-c="effacer" data-i="${fil}">Supprimer la conversation</button>`:''}</p></form>`;
+  cloche();$('fx').onsubmit=async e=>{e.preventDefault();const t=$('mx').value.trim(),b=$('fx').querySelector('.p');if(!t)return;b.disabled=true;note('Envoi…');try{await api('/rest/v1/messages',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({fil,de_admin:!!moi.admin,texte:t})});nf({action:'prevenir',fil}).catch(()=>{});await messages(fil,'Message envoyé.')}catch(x){b.disabled=false;note(!x.s?'Pas de connexion internet. Votre texte est toujours là.':x.s===400?'Trop de messages en une heure. Réessayez plus tard.':'Envoi impossible pour le moment. Votre texte est toujours là.')}};
+  if(M.some(m=>!m.lu&&m.de_admin!==moi.admin))api('/rest/v1/messages?lu=is.false&de_admin=is.'+!moi.admin+'&fil=eq.'+fil+'&id=lte.'+M.at(-1).id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:'{"lu":true}'}).then(voir).catch(()=>{})}
+const ouvrirMessages=()=>{dc.innerHTML='<p>Chargement…</p>';if(!dc.open)dc.showModal();messages()};$('bm').onclick=ouvrirMessages;
+/* notifications de cet appareil */
+const nf=c=>api('/functions/v1/notif',{method:'POST',body:JSON.stringify(c)}),peut=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+const abo=async()=>peut()?(await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription():null;
+async function cloche(){const z=$('nz');if(!z)return;const ios=/iPhone|iPad/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+  if(!peut()){z.innerHTML=ios?'<p class="mut">Pour être prévenu sur iPhone, ajoutez d’abord l’application à l’écran d’accueil : Partager, puis « Sur l’écran d’accueil ». Ouvrez-la ensuite depuis son icône.</p>':'';return}
+  if(Notification.permission==='denied'){z.innerHTML='<p class="mut">Les notifications sont refusées pour cette application. Vous pouvez les autoriser dans les réglages de l’appareil.</p>';return}
+  const s=Notification.permission==='granted'&&await abo().catch(()=>null);z.innerHTML=s?'<p class="mut">Notifications activées sur cet appareil. <button class="t" data-c="sansnotif">Désactiver</button></p>':'<p><button data-c="notif">M’envoyer une notification sur cet appareil</button></p>'}
+async function activer(){if(await Notification.requestPermission()!=='granted')return cloche();const g=await navigator.serviceWorker.ready,{cle}=await nf({action:'cle'}),b=Uint8Array.from(atob(cle.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt()),s=await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b});await nf({action:'abonner',sub:s.toJSON()});await cloche()}
+async function couper(){const s=await abo();if(!s)return;const e=s.endpoint;await s.unsubscribe();await nf({action:'desabonner',endpoint:e})}
+navigator.serviceWorker?.addEventListener?.('message',e=>{if(!moi||!lance)return;if(e.data==='messages')ouvrirMessages();voir()});
 /* fenêtre des comptes */
 const dc=$('dc'),note=t=>{const n=$('dn');if(n)n.textContent=t};
 const alea=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789',v=crypto.getRandomValues(new Uint8Array(12));return[...v].map((x,i)=>(i&&i%4===0?'-':'')+c[x%c.length]).join('')};
@@ -81,10 +102,13 @@ function donner(i,m){const l=`${location.origin+location.pathname}#acces-${i}-${
 function whatsapp(){const d=$('res').dataset,w=window.open(`https://wa.me/${d.n}?text=${encodeURIComponent(d.t)}`,'_blank');if(w)try{w.opener=null}catch{}}
 dc.onclick=async e=>{const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
   if(a==='fermer')dc.close();else if(a==='sortir')sortir();
+  else if(a==='fil')messages(b.dataset.i);else if(a==='fils')messages();
+  else if(a==='notif'){b.disabled=true;activer().catch(x=>{console.warn(x);note('Les notifications n’ont pas pu être activées.');cloche()})}
+  else if(a==='sansnotif')couper().catch(()=>{}).then(cloche);
   else if(a==='whatsapp')whatsapp();
   else if(a==='copier')navigator.clipboard.writeText($('res').dataset.t).then(()=>b.textContent='Copié').catch(()=>b.textContent='Copie refusée');
-  else if(!b.dataset.ok){b.dataset.ok=1;const t=b.textContent;b.textContent=a==='suppr'?'Supprimer le compte et ses projets ?':'Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent=t}},6000)}
-  else{b.disabled=true;try{if(a==='suppr'){await fn({action:'supprimer',id:b.dataset.i});await comptes('Compte supprimé.')}else{const m=alea();await fn({action:'nouveaumdp',id:b.dataset.i,mdp:m});const n=b.dataset.n;await comptes();donner(n,m);whatsapp();voir()}}catch(x){b.disabled=false;note(x.s?x.message:'Pas de connexion internet.')}}};
+  else if(!b.dataset.ok){b.dataset.ok=1;const t=b.textContent;b.textContent=a==='suppr'?'Supprimer le compte et ses projets ?':a==='effacer'?'Supprimer définitivement ?':'Confirmer';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent=t}},6000)}
+  else{b.disabled=true;try{if(a==='effacer'){await api('/rest/v1/messages?fil=eq.'+b.dataset.i,{method:'DELETE'});await messages(null,'Conversation supprimée.');voir()}else if(a==='suppr'){await fn({action:'supprimer',id:b.dataset.i});await comptes('Compte supprimé.')}else{const m=alea();await fn({action:'nouveaumdp',id:b.dataset.i,mdp:m});const n=b.dataset.n;await comptes();donner(n,m);whatsapp();voir()}}catch(x){b.disabled=false;note(x.s?x.message:'Pas de connexion internet.')}}};
 $('bc').onclick=()=>{delete dc.dataset.f;dc.innerHTML='<p>Chargement…</p>';dc.showModal();comptes()};
 /* départ */
 const code=/^#debut-([\w-]{20,})$/.exec(location.hash)?.[1];
