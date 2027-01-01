@@ -47,7 +47,7 @@ function ouvrir(){tete.hidden=false;marque();if(lance)return location.reload();l
     court=false;if(encore){encore=false;setTimeout(aller,300)}}
   addEventListener('online',aller);document.addEventListener('visibilitychange',()=>{if(!document.hidden)aller()});setInterval(()=>{if(!document.hidden){aller();voir()}},45000);
   app.innerHTML='<h1>Mes projets</h1><p>Chargement…</p>';demarrerAppli();
-  if(navigator.onLine)api('/rest/v1/membres?select='+COL+'&id=eq.'+S.id).then(l=>{if(!l.length)sortir(true);else{moi=l[0];ecrire('dim-moi',moi);marque();voir();if(moi.doit_changer)changer();else if(!moi.prenom)fiche()}}).catch(e=>{if(e.s===401){ecrire('dim-session',null);connexion('Reconnectez-vous. Vos projets sont gardés sur cet appareil.')}})}
+  if(navigator.onLine)api('/rest/v1/membres?select='+COL+'&id=eq.'+S.id).then(l=>{if(!l.length)sortir(true);else{moi=l[0];ecrire('dim-moi',moi);marque();voir();if(moi.doit_changer||!moi.prenom)location.reload()}}).catch(e=>{if(e.s===401){ecrire('dim-session',null);connexion('Reconnectez-vous. Vos projets sont gardés sur cet appareil.')}})}
 const voir=()=>moi?.admin&&navigator.onLine&&api('/rest/v1/membres?select=id&demande_le=not.is.null').then(l=>{demandes=l.length;marque()}).catch(()=>{});
 async function sortir(force){const P=window.SYNC?.prefixe;if(!force&&window.SYNC?.attente){await SYNC.vider();await new Promise(r=>setTimeout(r,600));if(SYNC.attente&&!$('dc').dataset.f){$('dc').dataset.f=1;return note('Des changements ne sont pas encore envoyés. Appuyez encore une fois pour sortir quand même.')}}
   try{if(S)await fetch(BASE+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:CLE,Authorization:'Bearer '+S.a}})}catch{}
@@ -83,5 +83,5 @@ async function parLien([,i,m]){tete.hidden=true;app.innerHTML='<p class="porte">
     else porte('Votre accès',x.s?E(x.message):'Pas de connexion internet.','','Réessayer',()=>parLien([0,i,m]))}}
 addEventListener('hashchange',()=>{if(lien())location.reload()});
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__entree=()=>{if(code)return premier(code);const k=lien();if(k&&!S)return parLien(k);if(k)propre();if(!S)connexion();else if(moi&&!moi.doit_changer)ouvrir();else suite().catch(e=>e.s===401||e.s===403?connexion():connexion('Pas de connexion internet. Réessayez.'))};
+window.__entree=()=>{if(code)return premier(code);const k=lien();if(k&&!S)return parLien(k);if(k)propre();if(!S)connexion();else if(moi&&!moi.doit_changer&&(moi.prenom||!navigator.onLine))ouvrir();else suite().catch(e=>e.s===401||e.s===403?connexion():connexion('Pas de connexion internet. Réessayez.'))};
 }
