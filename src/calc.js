@@ -38,11 +38,14 @@ function vmc(a){const t=+a.t||4,v=VT[t],sdb=+(a.sdb??1),se=+(a.se??0),wc=+(a.wc?
  const s=k=>B.reduce((q,b)=>q+b[k]*b.x,0);return{t,B,min:Math.max(v[0],s('min')),peak:s('max'),hy:v[3],reg:v[0],san:sdb+se+wc}}
 const dia=(q,v)=>{const d=Math.sqrt(q/3600/v*4/Math.PI)*1e3;return[125,150,160,200,250,315].find(x=>x>=d)||315};
 const RES={2:[1920,2],4:[2688,4],5:[2880,5],8:[3840,8]},LENS={2.8:100,4:80,6:52,12:25};
-function video(a){const n=(+a.ci||0)+(+a.ce||0),r=RES[a.res||4],m=r[1]*(a.fps==='25'?1.4:1)*(a.cod==='264'?1.8:1),act=a.rec==='mvt'?.35:1,j=+a.j||30;
+/* caméras : une ligne par caméra ; les anciennes études (nombres ce/ci et distance commune) sont converties */
+const camL=a=>a.cams||[...Array(+a.ce||0).fill('e'),...Array(+a.ci||0).fill('i')].map((p,i)=>({n:'Caméra '+(i+1),p,d:{c:5,m:10,l:20,xl:30}[a.dist]||10,ia:0,w:a.lien==='wifi'?1:0}));
+function video(a){const ana=a.tech==='ana',L=camL(a),n=L.length,r=RES[a.res||4],m=r[1]*(a.fps==='25'?1.4:1)*(a.cod==='264'?1.8:1),act=a.rec==='mvt'?.35:1,j=+a.j||30,px=r[0];
+ const reach=(f,u)=>px/u/(2*Math.tan(LENS[f]*Math.PI/360)),fs=Object.keys(LENS).map(Number).sort((x,y)=>x-y);
+ const C=L.map(c=>{const d=+c.d||10,f=fs.find(x=>reach(x,125)>=d);return{...c,d,w:ana?0:+c.w||0,ia:+c.ia||0,f:f||12,ok:!!f,id:reach(f||12,250),rec:reach(f||12,125),det:reach(f||12,25)}});
  const tb=m*n*.0108*act*j*1.1,st=[1,2,4,6,8,10,12,16,20],hd=st.find(x=>x*.93>=tb);let nd=1;if(!hd){while(tb/nd>20*.93)nd++}
- const hdd=hd||st.find(x=>x*.93>=tb/nd),ch=[4,8,16,32,64].find(x=>x>=n*1.2)||64,w=n*(a.ce>0?10:8),
- lens=a.dist==='c'?2.8:a.dist==='m'?4:a.dist==='l'?6:12,px=r[0],W=2*Math.tan(LENS[lens]*Math.PI/360);
- return{n,m,mb:m*n,tb,nd,hdd,ch,w,sw:Math.ceil(w*1.3),lens,dist:[['Identifier un visage',250],['Reconnaître une personne connue',125],['Observer',62.5],['Détecter une présence',25]].map(x=>[x[0],px/x[1]/W])}}
+ const hdd=hd||st.find(x=>x*.93>=tb/nd),ch=[4,8,16,32,64].find(x=>x>=n*1.2)||64,fil=C.filter(c=>!c.w),w=fil.reduce((t,c)=>t+(c.p==='i'?8:10),0);
+ return{ana,C,n,m,mb:m*n,tb,nd,hdd,ch,w,sw:Math.ceil(w*1.3),fil:fil.length,wifi:n-fil.length}}
 function baill(R,zon,nz,k,col,cp){ // sorties de plénum : une gaine Ø 250 alimente deux bouches par un répartiteur NEOREP
  const mk=neo=>{const o=R.map(r=>{const b=r.d.n,n=neo?Math.min(b,Math.max(Math.ceil(r.q/600),Math.ceil(b/2))):b;return{n,b,g:r.q/n>340}});return{o,N:o.reduce((t,x)=>t+x.n,0),g:o.reduce((t,x)=>t+(x.g?x.n:0),0)}};
  const L=BP.filter(x=>!cp||cp.pl.includes(x[0])),fd=m=>k===1&&L.find(x=>x[1]>=m.N&&x[2]>=m.g),m1=mk(1),m0=mk(0),m=fd(m1)?m1:fd(m0)?m0:m1,{o,N,g}=m,p=fd(m);
