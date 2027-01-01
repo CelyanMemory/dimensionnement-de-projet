@@ -90,8 +90,29 @@ const GM={
 'Hisense':gm('2AMW42U4RGC;2;4.1|2AMW52U4RXC;2;5|3AMW52U4RJA;3;5.5|3AMW62U4RJC;3;6.3|3AMW72U4RJC;3;7|4AMW81U4RJC;4;8|5AMW125U4RTA;5;12.5')};
 // VMC simple flux : gammes à chercher
 const V1=[['Aldes','EasyHOME Auto','EasyHOME Hygro / Bahia'],['Atlantic','Autocosy','Hygrocosy'],['Unelvent (S&P)','Ozeo Auto','Ozeo Hygro'],['Autogyre','Gamme autoréglable','Gamme hygroréglable'],['VIM','Gamme autoréglable','Gamme hygroréglable'],['France Air','Gamme autoréglable','Gamme hygroréglable'],['Nather','Gamme autoréglable','Gamme hygroréglable'],['Vortice','Gamme autoréglable','Gamme hygroréglable'],['Helios','Gamme autoréglable','Gamme hygroréglable'],['Zehnder','Gamme autoréglable','Gamme hygroréglable']];
-// Double flux : [marque, modèle, débit max, vérifié]
-const V2=[['Aldes','InspirAIR Side / Home SC 150',150,1],['Aldes','InspirAIR Side / Home SC 240',240,1],['Aldes','InspirAIR Side / Home SC 370',370,1],['Aldes','InspirAIR Top 300',330,1],['Aldes','InspirAIR Top 450',470,1],['Zehnder','ComfoAir Q350',350,1],['Zehnder','ComfoAir Q450',450,0],['Zehnder','ComfoAir Q600',600,1],['Atlantic','Duocosy HR',300,0],['Atlantic','Optimocosy HR',300,0],['Brink','Flair 200',200,0],['Brink','Flair 300',300,0],['Brink','Flair 400',400,0],['Brink','Flair 600',600,0],['Helios','KWL 200',200,0],['Helios','KWL 300',300,0],['Helios','KWL 500',500,0],['Unelvent (S&P)','Domeo 210',210,0],['Vortice','Prometeo HR 400',400,0]];
+// VMC simple flux, modèles relevés le 1er janvier 2027 : [marque, type, modèle, réf. caisson seul, réf. kit, sanitaires max, T min, T max, débit max ou null, 1 = extra-plat]
+const VS=[
+['Aldes','auto','EasyHOME AUTO COMPACT','11026034','11026033',4,1,5,null,1],
+['Aldes','auto','EasyHOME AutoSENS COMPACT Classic','','11026045',4,1,5,null,1],
+['Atlantic','auto','Autocosy','412287','412288',4,1,7,null,0],
+['Atlantic','auto','Autocosy iH (détection d’humidité)','','412289',6,1,7,null,0],
+['Atlantic','auto','Autocosy iH Flex (détection d’humidité)','','412290',4,1,7,null,1],
+['Unelvent (S&P)','auto','DECO 2 K','','604141',4,1,7,null,0],
+['Unelvent (S&P)','auto','DECO DHU K (détection d’humidité)','','603116',4,1,7,null,0],
+['Autogyre','auto','Silencio Détection d’humidité, avec gaines','','913252',4,2,7,null,0],
+['Aldes','hygro','EasyHOME HYGRO COMPACT Classic','11033048','11033049',4,1,5,221,1],
+['Aldes','hygro','EasyHOME HYGRO Classic','11033030','',4,1,5,213,0],
+['Atlantic','hygro','Hygrocosy','412291','412292',6,1,5,231,0],
+['Atlantic','hygro','Hygrocosy BC','412293','412294',6,1,7,null,0],
+['Atlantic','hygro','Hygrocosy BC Flex','412279','',4,1,5,null,1],
+['Atlantic','hygro','Hygrocosy BC Flex +','412280','412278',6,3,7,null,1],
+['Unelvent (S&P)','hygro','OZEO ST 2','604700','604711',6,1,7,215,0],
+['Unelvent (S&P)','hygro','OZEO ECOWATT 2','604600','604611',6,1,7,null,0],
+['Unelvent (S&P)','hygro','OZEO FLAT 2','604800','604811',4,1,7,null,1],
+['Unelvent (S&P)','hygro','OZEO FLAT ECOWATT 2','604900','604911',4,1,7,null,1],
+['Autogyre','hygro','Ventilis TBC','913169','913171',6,1,7,null,1]];
+// Double flux : [marque, modèle, débit max, vérifié, références]
+const V2=[['Aldes','InspirAIR Side / Home SC 150',150,1,'Classic droite 11023453, Premium droite 11023455'],['Aldes','InspirAIR Side / Home SC 240',240,1,'Classic droite 11023310, Premium gauche 11023313'],['Aldes','InspirAIR Side / Home SC 370',370,1,'Classic droite 11023314, Classic gauche 11023315, Premium gauche 11023317'],['Aldes','InspirAIR Top 300',330,1,'kit Classic 11023496'],['Aldes','InspirAIR Top 450',470,1,'Classic 11023475, Premium 11023476, kit Classic 11023497'],['Zehnder','ComfoAir Q350',350,1,'471 502 083'],['Zehnder','ComfoAir Q450',450,0,'471 502 103'],['Zehnder','ComfoAir Q600',600,1,'471 502 084'],['Atlantic','Duocosy HR',300,0,'412191, version hygro HR HY 412260'],['Atlantic','Optimocosy HR',300,0,'Access 412258, Plus 412259'],['Brink','Flair 200',200,0],['Brink','Flair 300',300,0],['Brink','Flair 400',400,0],['Brink','Flair 600',600,0],['Helios','KWL 200',200,0],['Helios','KWL 300',300,0],['Helios','KWL 500',500,0],['Unelvent (S&P)','Domeo 210',210,0],['Vortice','Prometeo HR 400',400,0]];
 const CAM=['Hikvision','Dahua','Ajax','Axis','Hanwha Vision','Uniview','TP-Link VIGI','Ubiquiti UniFi','Reolink','EZVIZ','Imou','Bosch'];
 
 // Baillindustrie : marques citées dans son catalogue ou son index de compatibilité
