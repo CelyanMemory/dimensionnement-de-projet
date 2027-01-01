@@ -45,20 +45,20 @@ const std=[[35,3.5],[50,5.3],[70,7],[90,8.8],[105,10.5],[140,14],[160,16]];
 [['Kaysun','Gainable'],['Ciat','Gainable'],['General','Gainable'],['Panasonic','Autres tailles']].filter(x=>x[0]!=='Panasonic').forEach(([b,g,p])=>add(b,g,std.map(x=>['Taille '+x[0],x[1],null,null,p||null,null,0])));
 // Marques citées par Airzone comme compatibles Easyzone (page fabricant)
 const AZ=['Atlantic Fujitsu','Bosch','Carrier','Ciat','Daikin','General','Gree','Haier','Heiwa','Hitachi','Kaysun','LG','Midea','Mitsubishi Electric','Mitsubishi Heavy (Yack)','Panasonic','Samsung','Toshiba'];
-// Muraux : marque, puis gammes [nom, tailles, lu sur documentation 1/0, options]. Tailles : « 25 » ou « 35:3.3 » si la puissance froid (kW) n'est pas taille / 10 ; « m » = multisplit seulement.
+// Muraux : marque, puis gammes [nom, tailles, lu sur documentation 1/0, options]. Tailles : « 25 » ou « 35:3.3 » si la puissance froid (kW) n'est pas taille / 10 ; « m » = multisplit seulement, « s » = monosplit seulement.
 // Options : d = gamme proposée par défaut, mono = gamme réservée au monosplit d'après la documentation lue.
 const M=[];
-const mur=(b,l)=>l.forEach(([g,t,ok,o=''])=>M.push([b,g,t.split(' ').map(x=>{const m=x.endsWith('m'),[n,k]=x.replace('m','').split(':');return[n,k?+k:n/10,m]}),ok,o]));
+const mur=(b,l)=>l.forEach(([g,t,ok,o=''])=>M.push([b,g,t.split(' ').map(x=>{const m=/[ms]$/.exec(x)?.[0]||'',[n,k]=x.replace(/[ms]$/,'').split(':');return[n,k?+k:n/10,m]}),ok,o]));
 mur('Daikin',[['Sensira','20 25 35:3.3 42 50 60 71',1],['Comfora','20 25 35 50 60 71',0],['Perfera','20 25 35:3.4 42 50 60 71',0,'d'],['Stylish','20 25 35:3.4 42 50',0],['Emura','20 25 35:3.4 42 50',0],['Ururu Sarara','25 35 50',0]]);
 mur('Mitsubishi Electric',[['MSZ-HR Essentiel','25 35:3.4 42 50 60:6.1 71',1],['MSZ-AY Compact','15 20 25 35 42 50',0,'d'],['MSZ-AP','60:6.1 71',0],['MSZ-EF Design','18m 22m 25 35 42 50',0],['MSZ-LN Design Premium','18m 25 35 50 60:6.1',1],['MSZ-RW','25 35 50',0]]);
 mur('Atlantic Fujitsu',[['Takao M1 Initiale','7:2 9:2.5 12:3.4 14:4.2 18:5.2 24:7',0],['Takao M2 Confort','7:2 9:2.5 12:3.4 14:4.2 18:5.2 24:7.1 30:8 36:9.4',1,'d'],['Takao Line Confort Plus','7:2 9:2.5 12:3.4 14:4.2',1],['Takao M3 Confort Plus','7:2 9:2.5 12:3.4 14:4.2',1],['Zenkeo (Atlantic)','7:2.1 9:2.6 12:3.5 18:5.2',1]]);
-mur('Toshiba',[['Naka','5:1.5 7:2 10:2.5 13:3.3 16:4.2 18:5 24:6.5',1],['Shorai Edge','7:2 10:2.5 13:3.5 16:4.6 18:5 22:6.1 24:7',1,'d'],['Haori','10:2.5 13:3.5 16:4.6',1],['Daiseikai 10','10:2.5 13:3.5 18:5',1]]);
+mur('Toshiba',[['Yukai','5:1.5 7:2 10:2.5 13:3.3 16:4.2 18:5s 24:6.5s',1],['Naka','5:1.5 7:2 10:2.5 13:3.3 16:4.2 18:5 24:6.5',1],['Shorai Edge','7:2 10:2.5 13:3.5 16:4.6 18:5 22:6.1 24:7',1,'d'],['Haori','10:2.5 13:3.5 16:4.6',1],['Daiseikai 10','10:2.5 13:3.5 18:5',1]]);
 mur('Panasonic',[['BZ','25 35:3.3 50 60',1,'mono'],['TZ ultra-compact','16m 20 25 35 42 50 71',1],['Etherea','16m 20 25 35 42 50',1,'d']]);
-mur('Hitachi',[['airHome 400','18:2 25 35 50 60 70',0,'d'],['airHome 600','15m 18:2 25 35 42 50 60 70',0],['airHome 800','18m 25 35 50',1]]);
+mur('Hitachi',[['airHome 200','20 25:2.4 35:3.2 50:4.6',1,'mono'],['airHome 400','15m 18:2 25 35 50 60 70:7.1',1,'d'],['airHome 600','15m 18:2 25 35 42 50 60 70',0],['airHome 800','18m 25 35 50',1]]);
 mur('LG',[['Standard','9:2.5 12:3.5 18:5 24:6.6',1,'d'],['Dualcool Deluxe','9:2.5 12:3.5 18:5',0],['Artcool Mirror','9:2.5 12:3.5 18:5',0],['Artcool Gallery','9:2.5',0]]);
 mur('Samsung',[['Cebu S2','7:2 9:2.5 12:3.5 18:5 24:6.5',0],['WindFree Comfort S2','7:2m 9:2.5 12:3.5 18:5 24:6.5',1,'d'],['WindFree Avant S2','7:2 9:2.5 12:3.5 18:5 24:6.5',1],['WindFree Elite S2','7:2m 9:2.5 12:3.5',1]]);
 mur('Mitsubishi Heavy (Yack)',[['SRK-ZSP Smart','25 35:3.2 50',0],['SRK-ZS Premium','20 25 35 50',0,'d'],['SRK-ZSX Diamond','20 25 35 50 60:6.1',0],['SRK-ZR grandes tailles','63 71 80',0]]);
-mur('Thermor',[['Nagano Murale Pure','15m 20 26 35 42 52 70',1,'d']]);
+mur('Thermor',[['Niseko','15m 20 26 35 42 52:5',1],['Nagano Murale Pure','15m 20 26 35 42 52 70',1,'d']]);
 mur('Bosch',[['Climate 3000i','26 35 53 70',1,'mono'],['Climate 6000i','26 35 53 70',1,'d'],['Climate 7000i','20 26 35 41 53',1],['Climate 8000i','25 35',0]]);
 mur('Haier',[['Revive Plus','25 35 50 68',0],['Pearl Premium','20m 25 35 50 71',0],['Flexis Plus','25:2.6 35 42 50:5.2 71:7',1,'d'],['Serene','25:2.6 35:3.2 50:5.3 71',1],['Expert','20m 25:2.8 35 50 71:6.2',0],['Pearl Nordic','25 35 50',0],['Expert Nordic','25 35',0]]);
 mur('Airwell',[['Aura HDLE','22 25:2.7 35 50 70:6.2',0],['Harmonia HDMB','25:2.64 35:3.52 50:5.28 70:7.03',0,'d']]);
