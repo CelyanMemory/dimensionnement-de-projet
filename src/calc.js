@@ -38,11 +38,21 @@ function vmc(a){const t=+a.t||4,v=VT[t],sdb=+(a.sdb??1),se=+(a.se??0),wc=+(a.wc?
  const s=k=>B.reduce((q,b)=>q+b[k]*b.x,0);return{t,B,min:Math.max(v[0],s('min')),peak:s('max'),hy:v[3],reg:v[0],san:sdb+se+wc}}
 const dia=(q,v)=>{const d=Math.sqrt(q/3600/v*4/Math.PI)*1e3;return[125,150,160,200,250,315].find(x=>x>=d)||315};
 const RES={2:[1920,2],4:[2688,4],5:[2880,5],8:[3840,8]},LENS={2.8:100,4:80,6:52,12:25};
-/* caméras : une ligne par caméra ; les anciennes études (nombres ce/ci et distance commune) sont converties */
-const camL=a=>a.cams||[...Array(+a.ce||0).fill('e'),...Array(+a.ci||0).fill('i')].map((p,i)=>({n:'Caméra '+(i+1),p,d:{c:5,m:10,l:20,xl:30}[a.dist]||10,ia:0,w:a.lien==='wifi'?1:0}));
+/* caméras : une ligne par caméra ; les anciennes études (nombres ce/ci, IA oui ou non) sont converties */
+const IAS={hum:'Personnes',veh:'Véhicules',pla:'Lecture de plaques',lig:'Franchissement de ligne',vis:'Visages',com:'Comptage de passages',obj:'Objet laissé ou retiré'};
+const iaL=c=>Array.isArray(c.ia)?c.ia:+c.ia?['hum','veh']:[];
+const camL=a=>a.cams||[...Array(+a.ce||0).fill('e'),...Array(+a.ci||0).fill('i')].map((p,i)=>({n:'Caméra '+(i+1),p,d:{c:5,m:10,l:20,xl:30}[a.dist]||10,ia:[],w:a.lien==='wifi'?1:0}));
+const FOC=Object.keys(LENS).map(Number).sort((x,y)=>x-y);
+/* angle horizontal d'une focale, interpolé entre les valeurs typiques */
+const angF=f=>{if(f<=FOC[0])return LENS[FOC[0]];for(let i=1;i<FOC.length;i++)if(f<=FOC[i]){const a=FOC[i-1],b=FOC[i],t=Math.log(f/a)/Math.log(b/a);return LENS[a]*Math.pow(LENS[b]/LENS[a],t)}return LENS[FOC.at(-1)]};
+const larg=(ang,d)=>2*d*Math.tan(ang*Math.PI/360);
+/* objectif : assez serré pour le détail voulu à cette distance, assez large pour la scène à couvrir */
+function optique(c,px){const d=+c.d||10,ia=iaL(c),L=+c.l||0,but=ia.includes('pla')||ia.includes('vis')?250:125,vari=c.o==='v',fixe=+c.o||0,F=vari?Array.from({length:93},(_,i)=>+(2.8+i/10).toFixed(1)):fixe?[fixe]:FOC;
+ const voit=f=>!L||larg(angF(f),d)>=L-.05,net=f=>px/larg(angF(f),d)>=but;
+ const f=F.find(x=>voit(x)&&net(x))||(L&&[...F].reverse().find(voit))||(L?F[0]:F.at(-1)),ang=angF(f),w=larg(ang,d),reach=u=>px/u/(2*Math.tan(ang*Math.PI/360));
+ return{...c,d,ia,l:L,vari,f,ang,larg:w,but,net:net(f),voit:voit(f),ppm:px/w,ok:net(f)&&voit(f),id:reach(250),rec:reach(125)}}
 function video(a){const ana=a.tech==='ana',L=camL(a),n=L.length,r=RES[a.res||4],m=r[1]*(a.fps==='25'?1.4:1)*(a.cod==='264'?1.8:1),act=a.rec==='mvt'?.35:1,j=+a.j||30,px=r[0];
- const reach=(f,u)=>px/u/(2*Math.tan(LENS[f]*Math.PI/360)),fs=Object.keys(LENS).map(Number).sort((x,y)=>x-y);
- const C=L.map(c=>{const d=+c.d||10,f=fs.find(x=>reach(x,125)>=d);return{...c,d,w:ana?0:+c.w||0,ia:+c.ia||0,f:f||12,ok:!!f,id:reach(f||12,250),rec:reach(f||12,125),det:reach(f||12,25)}});
+ const C=L.map(c=>({...optique(c,px),w:ana?0:+c.w||0}));
  const tb=m*n*.0108*act*j*1.1,st=[1,2,4,6,8,10,12,16,20],hd=st.find(x=>x*.93>=tb);let nd=1;if(!hd){while(tb/nd>20*.93)nd++}
  const hdd=hd||st.find(x=>x*.93>=tb/nd),ch=[4,8,16,32,64].find(x=>x>=n*1.2)||64,fil=C.filter(c=>!c.w),w=fil.reduce((t,c)=>t+(c.p==='i'?8:10),0);
  return{ana,C,n,m,mb:m*n,tb,nd,hdd,ch,w,sw:Math.ceil(w*1.3),fil:fil.length,wifi:n-fil.length}}
@@ -52,4 +62,7 @@ function baill(R,zon,nz,k,col,cp){ // sorties de plénum : une gaine Ø 250 alim
  const fit=!!p,pl=p||L.at(-1)||BP[5],c=col==='a'?'TA':'TB',key=nz+' '+N+' '+pl[0];
  return{N,g,fit,none:!!cp&&!cp.pl.length,pl:pl[0],neo:o.reduce((t,x)=>t+x.b-x.n,0),pack:zon&&fit&&BPACK.includes(key)?`PACK ${nz}${c} ${N}M ${pl[0]}`:null,kit:`KIT ${nz}${c}`}}
 const bfit=(L,q,v)=>{const s=grille(q,v);for(let n=1;n<9;n++){const x=L.map(y=>[...y,y[0]*y[1]/1e6]).sort((a,b)=>a.at(-1)-b.at(-1)).find(y=>y.at(-1)*n>=s);if(x)return{n,w:x[0],h:x[1],p:x[2]}}};
+/* alarme : une entrée par détecteur ; la plus petite centrale qui suffit, puis les extensions */
+function alarme(a,x){const nb=k=>+a[k]||0,det=nb('nouv')+nb('nmvt')+nb('nfum'),has=k=>(a.opt||[]).includes(k),per=x.l==='r'||x.bus?nb('ncla')+(x.bus||x.l==='r'?nb('ntel'):0)+(has('se')?1:0)+(has('si')&&!x.sir?1:0):0,tot=x.bus||x.b==='Ajax'||x.b==='Delta Dore'?det+per:det;
+ const c=x.cen.find(c=>c[3]==null||c[3]>=tot)||null,ext=c&&x.mod&&tot>c[2]?Math.ceil((tot-c[2])/x.mod[2]):0;return{det,tot,c,ext,has,nb}}
 if(typeof module!=='undefined')module.exports={load,gainable,vmc,video};

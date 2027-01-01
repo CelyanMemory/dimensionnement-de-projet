@@ -5,7 +5,7 @@ function faitPdf(blocs,pied){
   const enc=t=>[...String(t).replace(/\s+/g,' ')].map(c=>{const n=c.charCodeAt();if(SP[c])return String.fromCharCode(SP[c]);if(n>=32&&n<127||n>160&&n<256)return c;const b=c.normalize('NFD')[0];return b.charCodeAt()<127&&b.charCodeAt()>=32?b:'?'}).join('');
   const lg=(t,s,g)=>[...t].reduce((n,c)=>n+(PDFW[g?1:0][c.charCodeAt()-32]||500),0)*s/1000;
   const coupe=(t,s,g,w)=>{const L=[];let l='';for(let m of enc(t).trim().split(' ')){while(lg(m,s,g)>w){let k=m.length;while(k>1&&lg(m.slice(0,k),s,g)>w)k--;if(l){L.push(l);l=''}L.push(m.slice(0,k));m=m.slice(k)}const x=l?l+' '+m:m;if(lg(x,s,g)>w){L.push(l);l=m}else l=x}if(l||!L.length)L.push(l);return L};
-  const H=842,M=48,W=595-2*M,BAS=64,pages=[];let o,y;
+  const H=842,M=48,W=595-2*M,BAS=64,pages=[],IM=[];let o,y;
   const page=()=>{pages.push(o=[]);y=H-M},place=h=>{if(y-h<BAS){page();return true}};
   const ecr=(t,x,yy,s,g,c='.05 .15 .19')=>o.push(`BT /F${g?2:1} ${s} Tf ${c} rg ${x.toFixed(1)} ${yy.toFixed(1)} Td (${t.replace(/[\\()]/g,'\\$&')}) Tj ET`);
   const rect=(x,yy,w,h,c)=>o.push(`${c} rg ${x.toFixed(1)} ${yy.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`),trait=yy=>o.push(`.76 .83 .84 RG .6 w ${M} ${yy.toFixed(1)} m ${M+W} ${yy.toFixed(1)} l S`);
@@ -25,10 +25,12 @@ function faitPdf(blocs,pied){
     else if(k==='gris'){txt(v,9,0,GR);y-=3}
     else if(k==='li'){const a=pages.length;place(14);const y0=y;txt(v,10,0,undefined,M+12,W-12);if(pages.length===a||y0)ecr(String.fromCharCode(149),M+2,Math.min(y0,H-M)-10.5,10,0);y-=2}
     else if(k==='cle'){place(56);const c=W/v.length;rect(M,y-50,W,46,'.9 .94 .945');v.forEach((q,i)=>{ecr(enc(q[0]),M+10+i*c,y-25,14,1,'.04 .24 .29');ecr(coupe(q[1],8,0,c-14)[0],M+10+i*c,y-40,8,0,GR)});y-=58}
+    else if(k==='plan'){if(y<H-M||o.length)page();const L=o.L=z.w>z.h,PW=L?842:595,PH=L?595:842,bw=PW-2*M,bh=PH-M-30-BAS,e=Math.min(bw/z.w,bh/z.h),w=z.w*e,hh=z.h*e,x=M+(bw-w)/2,yy=PH-M-26-hh;ecr(coupe(v,15,1,bw)[0],M,PH-M-12,15,1,CU);o.im=IM.push(z)-1;o.push(`q ${w.toFixed(1)} 0 0 ${hh.toFixed(1)} ${x.toFixed(1)} ${yy.toFixed(1)} cm /I Do Q`);y=L?0:yy}
     else if(k==='table')table(v,z)}
-  pages.forEach((p,i)=>{o=p;trait(50);ecr(enc(pied),M,38,8,0,GR);const t=`Page ${i+1} / ${pages.length}`;ecr(t,M+W-lg(t,8),38,8,0,GR)});
+  pages.forEach((p,i)=>{o=p;trait(50);ecr(enc(pied),M,38,8,0,GR);const t=`Page ${i+1} / ${pages.length}`;ecr(t,(p.L?842:595)-M-lg(t,8),38,8,0,GR)});
   const obj=['<</Type/Catalog/Pages 2 0 R/Lang(fr)>>',`<</Type/Pages/Kids[${pages.map((_,i)=>5+2*i+' 0 R').join(' ')}]/Count ${pages.length}>>`,...['','-Bold'].map(f=>`<</Type/Font/Subtype/Type1/BaseFont/Helvetica${f}/Encoding/WinAnsiEncoding>>`)];
-  pages.forEach((p,i)=>{const s=p.join('\n');obj.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ${6+2*i} 0 R>>`,`<</Length ${s.length}>>stream\n${s}\nendstream`)});
+  pages.forEach((p,i)=>{const s=p.join('\n');obj.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${p.L?'842 595':'595 842'}]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>${p.im!=null?`/XObject<</I ${5+2*pages.length+p.im} 0 R>>`:''}>>/Contents ${6+2*i} 0 R>>`,`<</Length ${s.length}>>stream\n${s}\nendstream`)});
+  IM.forEach(m=>obj.push(`<</Type/XObject/Subtype/Image/Width ${m.w}/Height ${m.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${m.j.length}>>stream\n${m.j}\nendstream`));
   let d='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const pos=obj.map((x,i)=>{const p=d.length;d+=`${i+1} 0 obj\n${x}\nendobj\n`;return p}),q=d.length;
   d+=`xref\n0 ${obj.length+1}\n0000000000 65535 f \n${pos.map(p=>String(p).padStart(10,'0')+' 00000 n \n').join('')}trailer<</Size ${obj.length+1}/Root 1 0 R>>\nstartxref\n${q}\n%%EOF`;
   return Uint8Array.from(d,c=>c.charCodeAt())}

@@ -34,16 +34,27 @@ const premier=code=>porte('Créez votre compte','Ce compte administrateur pourra
 const changer=()=>porte('Choisissez votre mot de passe',`Il vous servira à revenir dans l’application, avec votre identifiant : <b>${E(joli(moi.identifiant))}</b>.`,mdp('fm','Nouveau mot de passe, 10 caractères au moins','new-password')+mdp('fn','Le même mot de passe','new-password'),'Enregistrer',async()=>{pareil();const m=$('fm').value;await fn({action:'monmdp',mdp:m});await entrer(moi.identifiant,m)});
 async function suite(){const l=await api('/rest/v1/membres?select='+COL+'&id=eq.'+S.id);if(!l.length){ecrire('dim-session',null);S=null;throw err('Ce compte n’est pas autorisé.',403)}moi=l[0];ecrire('dim-moi',moi);if(moi.doit_changer)return changer();if(!moi.prenom)return fiche();ouvrir()}
 const fiche=()=>porte('Qui êtes-vous ?','Votre prénom s’affichera en haut de l’application.',chn(),'Continuer',async()=>{await fn({action:'fiche',prenom:$('fp1').value,nom:$('fn1').value});moi.prenom=$('fp1').value.trim();moi.nom=$('fn1').value.trim();ecrire('dim-moi',moi);ouvrir()});
+/* images des plans : gardées dans IndexedDB, envoyées à part, jamais relues en boucle */
+let base;const idb=(mode,f)=>(base||=new Promise((ok,non)=>{const q=indexedDB.open('dim-plans',1);q.onupgradeneeded=()=>q.result.createObjectStore('img');q.onsuccess=()=>ok(q.result);q.onerror=()=>{base=null;non(q.error)}})).then(b=>new Promise((ok,non)=>{const t=b.transaction('img',mode),q=f(t.objectStore('img'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>non(t.error)}));
+const post=l=>api('/rest/v1/elements?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(l)}),cl=i=>S.id+':'+i;
+const PLANS=window.PLANS={
+  async lire(i){const v=await idb('readonly',t=>t.get(cl(i))).catch(()=>null);if(v?.d)return v.d;const r=(await api('/rest/v1/elements?select=contenu&id=eq.'+i))[0];if(!r?.contenu?.d)throw Error('plan absent');idb('readwrite',t=>t.put({d:r.contenu.d},cl(i))).catch(()=>{});return r.contenu.d},
+  async ecrire(i,d){await idb('readwrite',t=>t.put({d,att:Date.now()},cl(i)));window.SYNC?.demander()},
+  async suppr(i){await idb('readwrite',t=>t.put({del:1,att:Date.now()},cl(i))).catch(()=>{});window.SYNC?.demander()},
+  async envoyer(){const P=cl(''),K=(await idb('readonly',t=>t.getAllKeys()).catch(()=>[])).filter(k=>k.startsWith(P));for(const k of K){const v=await idb('readonly',t=>t.get(k));if(!v?.att)continue;await post([{id:k.slice(P.length),contenu:v.del?null:{d:v.d},u:v.att,supprime:!!v.del}]);await idb('readwrite',t=>v.del?t.delete(k):t.put({d:v.d},k))}},
+  async vider(){const P=cl('');for(const k of await idb('readonly',t=>t.getAllKeys()).catch(()=>[]))if(k.startsWith(P))await idb('readwrite',t=>t.delete(k)).catch(()=>{})}};
 /* synchronisation : pour chaque élément, la modification la plus récente gagne */
 function ouvrir(){tete.hidden=false;marque();if(lance)return location.reload();lance=true;
   const P='dim:'+S.id+':';let h=null,court=false,encore=false,tm;
   const Y=window.SYNC={prefixe:P,attente:false,demarrer(x){h=x;aller()},demander(){Y.attente=true;clearTimeout(tm);tm=setTimeout(aller,900)},vider:()=>aller()};
   async function aller(){if(!h)return;if(court){encore=true;return}if(!navigator.onLine)return h.dire('Hors connexion, enregistré ici');court=true;h.dire('Enregistrement…');
-    try{Y.attente=false;const R=Object.fromEntries((await api('/rest/v1/elements?select=id,contenu,u,supprime')).map(r=>[r.id,r])),L=h.lire(),D={},X={},env=[];
+    try{Y.attente=false;const R=Object.fromEntries((await api('/rest/v1/elements?select=id,u,supprime&id=not.like.pl*')).map(r=>[r.id,r])),L0=h.lire(),neuf=Object.values(R).filter(r=>!r.supprime&&(!L0.D[r.id]||(L0.D[r.id].u||0)<r.u)&&!((L0.X[r.id]||0)>r.u)).map(r=>r.id);
+      for(let i=0;i<neuf.length;i+=40)for(const r of await api('/rest/v1/elements?select=id,contenu,u,supprime&id=in.('+neuf.slice(i,i+40).join(',')+')'))R[r.id]=r;
+      const L=h.lire(),D={},X={},env=[];
       for(const i of new Set([...Object.keys(L.D),...Object.keys(L.X),...Object.keys(R)])){const r=R[i],d=L.D[i],lu=d?d.u||0:L.X[i]||0,ici=d||L.X[i];
-        if(ici&&(!r||lu>r.u)){if(d)D[i]=d;else X[i]=lu;env.push({id:i,contenu:d||null,u:lu,supprime:!d})}else if(r.supprime)X[i]=r.u;else D[i]=r.contenu}
+        if(ici&&(!r||lu>r.u)){if(d)D[i]=d;else X[i]=lu;env.push({id:i,contenu:d||null,u:lu,supprime:!d})}else if(r.supprime)X[i]=r.u;else if(r.contenu)D[i]=r.contenu;else if(d)D[i]=d}
       if(env.length)await api('/rest/v1/elements?on_conflict=user_id,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(env)});
-      if(Y.attente)encore=true;else h.ecrire(D,X);h.dire('Enregistré')
+      await PLANS.envoyer();if(Y.attente)encore=true;else h.ecrire(D,X);h.dire('Enregistré')
     }catch(e){Y.attente=true;if(e.s===401)h.dire('Reconnectez-vous, tout est gardé ici');else h.dire('Enregistré ici, envoi plus tard')}
     court=false;if(encore){encore=false;setTimeout(aller,300)}}
   addEventListener('online',aller);document.addEventListener('visibilitychange',()=>{if(!document.hidden)aller()});setInterval(()=>{if(!document.hidden){aller();voir()}},45000);
@@ -52,7 +63,7 @@ function ouvrir(){tete.hidden=false;marque();if(lance)return location.reload();l
 const voir=()=>moi?.admin&&navigator.onLine&&api('/rest/v1/membres?select=id&demande_le=not.is.null').then(l=>{demandes=l.length;marque()}).catch(()=>{});
 async function sortir(force){const P=window.SYNC?.prefixe;if(!force&&window.SYNC?.attente){await SYNC.vider();await new Promise(r=>setTimeout(r,600));if(SYNC.attente&&!$('dc').dataset.f){$('dc').dataset.f=1;return note('Des changements ne sont pas encore envoyés. Appuyez encore une fois pour sortir quand même.')}}
   try{if(S)await fetch(BASE+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:CLE,Authorization:'Bearer '+S.a}})}catch{}
-  ecrire('dim-session',null);ecrire('dim-moi',null);if(P)for(const k of['dim-projets','dim-suppr'])ecrire(P+k,null);location.replace(location.pathname)}
+  if(S)await PLANS.vider();ecrire('dim-session',null);ecrire('dim-moi',null);if(P)for(const k of['dim-projets','dim-suppr'])ecrire(P+k,null);location.replace(location.pathname)}
 /* fenêtre des comptes */
 const dc=$('dc'),note=t=>{const n=$('dn');if(n)n.textContent=t};
 const alea=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789',v=crypto.getRandomValues(new Uint8Array(12));return[...v].map((x,i)=>(i&&i%4===0?'-':'')+c[x%c.length]).join('')};
