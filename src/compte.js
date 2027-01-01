@@ -9,7 +9,7 @@ const mail=i=>idn(i)+'@comptes.dimensionnement-clim.invalid';
 const lire=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},ecrire=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let S=lire('dim-session'),moi=lire('dim-moi'),lance=false;
 const COL='identifiant,admin,doit_changer,prenom,nom,demande_le';
-let demandes=0;const marque=()=>{$('bc').textContent=(moi.prenom||(moi.admin?'Comptes':'Mon compte'))+(demandes?` (${demandes})`:'');$('bc').title='Mon compte'};
+let demandes=0;const marque=()=>{$('bc').textContent=(moi.prenom?'Bienvenue '+moi.prenom:moi.admin?'Comptes':'Mon compte')+(demandes?` (${demandes})`:'');$('bc').title='Mon compte'};
 const err=(m,s)=>Object.assign(Error(m),{s});
 async function jeton(corps,type){const r=await fetch(BASE+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:CLE,'Content-Type':'application/json'},body:JSON.stringify(corps)}),j=await r.json().catch(()=>({}));
   if(!r.ok)throw err(j.error_code||'refus',r.status);S={a:j.access_token,r:j.refresh_token,x:Date.now()+j.expires_in*1000,id:j.user.id};ecrire('dim-session',S)}
