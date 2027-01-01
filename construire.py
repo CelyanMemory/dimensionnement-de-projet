@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 lire = lambda f: open('src/' + f, encoding='utf8').read()
 page = lire('index.html')
 assert page.count('/*APP*/') == 1
-page = page.replace('/*APP*/', lire('data.js') + lire('calc.js') + lire('compte.js') + 'function demarrerAppli(){' + lire('app.js') + '}\n__entree();')
+page = page.replace('/*APP*/', lire('data.js') + lire('calc.js') + lire('pdf.js') + lire('compte.js') + 'function demarrerAppli(){' + lire('app.js') + '}\n__entree();')
 open('index.html', 'w', encoding='utf8').write(page)
 open('manifest.webmanifest', 'w', encoding='utf8').write(json.dumps({'name': 'Dimensionnement de projet', 'short_name': 'Dimensionnement', 'lang': 'fr', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#0b3c49', 'theme_color': '#0b3c49', 'icons': [{'src': f'icon-{s}.png', 'sizes': f'{s}x{s}', 'type': 'image/png'} for s in (192, 512)]}, ensure_ascii=False))
 open('sw.js', 'w').write('''// Réseau d'abord ; copie locale de l'appli si hors connexion. Les données ne passent pas par ici.

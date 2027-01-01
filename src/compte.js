@@ -9,6 +9,7 @@ const mail=i=>idn(i)+'@comptes.dimensionnement-clim.invalid';
 const lire=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},ecrire=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let S=lire('dim-session'),moi=lire('dim-moi'),lance=false;
 const COL='identifiant,admin,doit_changer,prenom,nom,demande_le';
+window.QUI=()=>[moi?.prenom,moi?.nom].filter(Boolean).join(' ');
 let demandes=0;const marque=()=>{$('bc').textContent=(moi.prenom?'Bienvenue '+moi.prenom:moi.admin?'Comptes':'Mon compte')+(demandes?` (${demandes})`:'');$('bc').title='Mon compte'};
 const err=(m,s)=>Object.assign(Error(m),{s});
 async function jeton(corps,type){const r=await fetch(BASE+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:CLE,'Content-Type':'application/json'},body:JSON.stringify(corps)}),j=await r.json().catch(()=>({}));
@@ -46,7 +47,7 @@ function ouvrir(){tete.hidden=false;marque();if(lance)return location.reload();l
     }catch(e){Y.attente=true;if(e.s===401)h.dire('Reconnectez-vous, tout est gardé ici');else h.dire('Enregistré ici, envoi plus tard')}
     court=false;if(encore){encore=false;setTimeout(aller,300)}}
   addEventListener('online',aller);document.addEventListener('visibilitychange',()=>{if(!document.hidden)aller()});setInterval(()=>{if(!document.hidden){aller();voir()}},45000);
-  app.innerHTML='<h1>Mes projets</h1><p>Chargement…</p>';demarrerAppli();
+  app.innerHTML='<h1>Nouveau projet</h1><p>Chargement…</p>';demarrerAppli();
   if(navigator.onLine)api('/rest/v1/membres?select='+COL+'&id=eq.'+S.id).then(l=>{if(!l.length)sortir(true);else{moi=l[0];ecrire('dim-moi',moi);marque();voir();if(moi.doit_changer||!moi.prenom)location.reload()}}).catch(e=>{if(e.s===401){ecrire('dim-session',null);connexion('Reconnectez-vous. Vos projets sont gardés sur cet appareil.')}})}
 const voir=()=>moi?.admin&&navigator.onLine&&api('/rest/v1/membres?select=id&demande_le=not.is.null').then(l=>{demandes=l.length;marque()}).catch(()=>{});
 async function sortir(force){const P=window.SYNC?.prefixe;if(!force&&window.SYNC?.attente){await SYNC.vider();await new Promise(r=>setTimeout(r,600));if(SYNC.attente&&!$('dc').dataset.f){$('dc').dataset.f=1;return note('Des changements ne sont pas encore envoyés. Appuyez encore une fois pour sortir quand même.')}}
